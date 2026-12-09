@@ -127,6 +127,7 @@ try {
       prototypeToken: { actorLink: false, name }, items: extra.items ?? [] });
     await Actor.create(npc("TN Hyena", 22, "5d8"));
     await Actor.create(npc("TN Ogre", 59, "7d10+21"));
+    await Actor.create(npc("TN Wolf", 11, "2d8+2"));
     await Actor.create(npc("TN Rat", 7, "2d8", { system: { details: { type: { value: "beast", subtype: "Minion" } } },
       items: [{ name: "Minion", type: "feat", system: { identifier: "minion" } }] }));
     await Actor.create({ name: "TN Hero", type: "character", img: "icons/svg/mystery-man.svg",
@@ -198,6 +199,29 @@ try {
     return tn.of("TN Hyena").find(t => t.id === id);
   }, MOD);
   check("after removing 3 and 4, the next hyena is 8 (no reuse)", gap?.n === 8 && gap?.name === "TN Hyena 8", JSON.stringify(gap));
+
+  const top = await page.evaluate(async MOD => {
+    const del = canvas.scene.tokens.filter(t => [7, 8].includes(t.getFlag(MOD, "number"))).map(t => t.id);
+    await canvas.scene.deleteEmbeddedDocuments("Token", del);
+    const [id] = await tn.drop("TN Hyena"); await tn.settle();
+    return tn.of("TN Hyena").find(t => t.id === id);
+  }, MOD);
+  check("after removing the top numbers 7 and 8, the next hyena is 9 (still no reuse)", top?.n === 9 && top?.name === "TN Hyena 9", JSON.stringify(top));
+
+  // A damaged token placed with HP rolling off, then pasted with it on: the copy keeps the damage.
+  const wolf = await page.evaluate(async MOD => {
+    await game.settings.set(MOD, "rollHP", "off");
+    const [id] = await tn.drop("TN Wolf"); await tn.settle();
+    const src = canvas.scene.tokens.get(id);
+    await src.actor.update({ "system.attributes.hp.value": 4 });
+    await game.settings.set(MOD, "rollHP", "whisper");
+    const data = src.toObject(); delete data._id; data.x += 50;
+    const [d] = await canvas.scene.createEmbeddedDocuments("Token", [data]);
+    await tn.settle();
+    const t = canvas.scene.tokens.get(d.id);
+    return { name: t.name, hp: t.actor.system.attributes.hp.value, max: t.actor.system.attributes.hp.max };
+  }, MOD);
+  check("a pasted damaged token keeps its damage when HP rolling is on", wolf.hp === 4 && wolf.max === 11 && wolf.name === "TN Wolf 2", JSON.stringify(wolf));
 
   const others = await page.evaluate(async () => {
     await tn.drop("TN Ogre"); await tn.drop("TN Hero", 2); await tn.settle();

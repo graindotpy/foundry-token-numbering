@@ -31,6 +31,19 @@ test("existing numbers are kept and new tokens count on from the highest", () =>
   assert.deepEqual(out, [{ id: "t5", number: 4, name: "Hyena 4" }, { id: "t6", number: 5, name: "Hyena 5" }]);
 });
 
+test("deleting the top numbers doesn't free them: counting goes on from the high-water mark", () => {
+  const out = planNumbers([tok("t1", { number: 1, name: "Hyena 1" }), tok("t2", { number: 2, name: "Hyena 2" }), tok("t9")],
+    { high: { hy: 5 } });
+  assert.deepEqual([...out], [{ id: "t9", number: 6, name: "Hyena 6" }]);
+  assert.deepEqual(out.high, { hy: 6 });
+});
+
+test("with none of its numbered tokens left, a creature starts again at 1", () => {
+  const out = planNumbers([tok("t8"), tok("t9")], { high: { hy: 5 } });
+  assert.deepEqual(out.map(u => u.number), [1, 2]);
+  assert.deepEqual(out.high, { hy: 2 });
+});
+
 test("a lone token that already has a number keeps it, nothing changes", () => {
   assert.deepEqual(planNumbers([tok("t2", { number: 2, name: "Hyena 2" })]), []);
 });

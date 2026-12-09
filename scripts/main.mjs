@@ -4,7 +4,8 @@
  *    and get a small number badge in the corner of the token.
  *  - Optionally rolls each new token's hit points from the creature's formula (minions keep their fixed HP).
  *
- * The number is a token flag: `flags.grainserver-token-numbering.number`. All numbering runs on the active GM's
+ * The number is a token flag: `flags.grainserver-token-numbering.number`. The scene remembers the highest number
+ * each creature has had there (`flags.grainserver-token-numbering.high`), so numbers aren't reused. All numbering runs on the active GM's
  * client, one scene at a time, so tokens placed together (a paste, a group of tokens dropped at once) can't
  * end up with the same number.
  */
@@ -106,11 +107,14 @@ async function numberScene(scene, newIds) {
       id: d.id, order, fresh: newIds.has(d.id), actorId: game.actors.has(d.actorId) ? d.actorId : null, linked: d.actorLink,
       number: numberOf(d), name: d.name, base: baseName(d), created: d._stats?.createdTime ?? 0
     }));
-    for ( const p of planNumbers(infos, { always: setting("always") }) ) {
+    const plan = planNumbers(infos, { always: setting("always"), high: scene.getFlag(MODULE_ID, "high") ?? {} });
+    for ( const p of plan ) {
       const u = upd(p.id);
       u[`flags.${MODULE_ID}.number`] = p.number;
       if ( p.name ) u.name = p.name;
     }
+    // Remember the highest number each creature has had here, so deleting the top ones doesn't free them up.
+    if ( !foundry.utils.isEmpty(plan.high) ) await scene.setFlag(MODULE_ID, "high", plan.high);
   }
 
   const mode = setting("rollHP");
@@ -121,7 +125,7 @@ async function numberScene(scene, newIds) {
     const ok = shouldRollHP({
       mode, systemMode: game.settings.settings.has("dnd5e.autoRollNPCHP") ? game.settings.get("dnd5e", "autoRollNPCHP") : "no",
       isNPC: actor.type === "npc", linked: doc.actorLink, minion: isMinion(actor),
-      formula: actor.system?.attributes?.hp?.formula, copied: doc._source.delta?.system?.attributes?.hp?.max != null
+      formula: actor.system?.attributes?.hp?.formula, copied: !foundry.utils.isEmpty(doc._source.delta?.system?.attributes?.hp ?? {})
     });
     if ( !ok ) continue;
     try {

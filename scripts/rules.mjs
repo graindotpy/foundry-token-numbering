@@ -41,15 +41,19 @@ export const numberedName = (base, n) => `${String(base).trim()} ${n}`;
  *  - A creature with one token on the scene isn't numbered unless `always` is set (or it already has a number).
  *  - Numbers a token already has are kept. When two tokens share a number (a copied token), the older one keeps
  *    it and the newer one gets a new number.
- *  - New tokens get the next number after the highest one on the scene, so a number is never reused while the
- *    scene still has a token with it, and numbers count up in the order the tokens were placed.
+ *  - New tokens get the next number after the highest one this creature has had on the scene (`high`, kept even
+ *    when those tokens are deleted), so a number is never reused while the creature still has numbered tokens
+ *    there, and numbers count up in the order the tokens were placed. When none of its numbered tokens are left,
+ *    counting starts again at 1.
  *  - The name changes only when the number does, and only if the name is still the creature's own name
  *    (with or without a number).
  * @param {TokenInfo[]} tokens
- * @param {{always?: boolean}} [options]
- * @returns {{id: string, number: number, name?: string}[]}  The tokens to update.
+ * @param {{always?: boolean, high?: Record<string, number>}} [options]
+ *   high: the highest number each actor has had on the scene so far.
+ * @returns {{id: string, number: number, name?: string}[] & {high: Record<string, number>}}
+ *   The tokens to update; `.high` is the new high-water mark of every actor that changed.
  */
-export function planNumbers(tokens, { always = false } = {}) {
+export function planNumbers(tokens, { always = false, high = {} } = {}) {
   const groups = new Map();
   for ( const t of tokens ) {
     if ( t.linked || !t.actorId ) continue;
@@ -57,7 +61,9 @@ export function planNumbers(tokens, { always = false } = {}) {
     groups.get(t.actorId).push(t);
   }
   const updates = [];
-  for ( const group of groups.values() ) {
+  const newHigh = {};
+  Object.defineProperty(updates, "high", { value: newHigh }); // non-enumerable: the list stays a plain list
+  for ( const [actorId, group] of groups ) {
     const hasNumber = t => Number.isInteger(t.number) && (t.number > 0);
     if ( (group.length < 2) && !always && !group.some(hasNumber) ) continue;
     const order = [...group].sort((a, b) => ((a.fresh ? 1 : 0) - (b.fresh ? 1 : 0))
@@ -68,13 +74,14 @@ export function planNumbers(tokens, { always = false } = {}) {
       if ( hasNumber(t) && !taken.has(t.number) ) taken.add(t.number);
       else need.push(t);
     }
-    let next = taken.size ? Math.max(...taken) : 0;
+    let next = taken.size ? Math.max(...taken, Number(high[actorId]) || 0) : 0;
     for ( const t of need ) {
       const number = ++next;
       const update = { id: t.id, number };
       if ( isRenameable(t.name, t.base) ) update.name = numberedName(t.base, number);
       updates.push(update);
     }
+    if ( need.length ) newHigh[actorId] = next;
   }
   return updates;
 }
