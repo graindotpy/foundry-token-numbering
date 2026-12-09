@@ -22,7 +22,7 @@ Turn it on in any world. It only touches creatures that you place more than once
 - Drop a creature onto a scene as usual. While it's the only one of its kind there, it keeps its plain name.
 - Drop a second copy and both are numbered: the first becomes **Hyena 1**, the new one **Hyena 2**. Every copy after that gets the next number.
 - Dropping or pasting several at once works too: each gets its own number.
-- Numbers aren't reused while a scene has tokens on it. If Hyena 3 and 4 are removed, the next hyena you add is Hyena 6, not 3, so the names in chat never mix two creatures up.
+- Numbers aren't reused. If Hyenas 3, 4 and 5 are removed, the next hyena you add is Hyena 6, so the names in chat never mix two creatures up. Only once every numbered hyena has left the scene does counting start again at 1.
 - A pasted copy of a numbered token gets a new number of its own.
 - If you've renamed a token yourself (say "Spotty"), it still gets a number badge but keeps the name you gave it.
 
