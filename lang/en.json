@@ -1,0 +1,34 @@
+{
+  "TOKNUM": {
+    "HPRolled": "Hit points rolled for {name}",
+    "Settings": {
+      "enabled": {
+        "Name": "Number tokens",
+        "Hint": "When a scene has two or more unlinked tokens of the same creature, name them \"<Name> 1\", \"<Name> 2\"... and show the number on each token."
+      },
+      "always": {
+        "Name": "Number a creature's first token too",
+        "Hint": "Number every unlinked token straight away, even when it's the only one of its kind on the scene. Off: a lone creature keeps its plain name until a second one arrives."
+      },
+      "rollHP": {
+        "Name": "Roll hit points for new tokens",
+        "Hint": "Give each new unlinked NPC token its own hit points, rolled from the creature's formula. Minions keep their fixed hit points. Does nothing if dnd5e's own \"roll NPC hit points\" option is already on.",
+        "off": "Off (use the creature's hit points)",
+        "silent": "Roll silently",
+        "whisper": "Roll and whisper the result to the GM"
+      },
+      "playersSee": {
+        "Name": "Players see the number badges",
+        "Hint": "Show the number badge on tokens to players as well as the GM, so they can say \"I attack number 3\"."
+      },
+      "showBadges": {
+        "Name": "Show number badges",
+        "Hint": "Show the number badge on numbered tokens on this computer. The names are numbered either way."
+      },
+      "badgeScale": {
+        "Name": "Badge size",
+        "Hint": "Size of the number badge on this computer (1 = normal)."
+      }
+    }
+  }
+}
