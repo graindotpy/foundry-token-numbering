@@ -39,8 +39,8 @@ export const numberedName = (base, n) => `${String(base).trim()} ${n}`;
  * Work out the numbers for every token on a scene.
  *  - Tokens are grouped by the actor they come from; linked tokens and tokens with no actor are left alone.
  *  - A creature with one token on the scene isn't numbered unless `always` is set (or it already has a number).
- *  - Numbers a token already has are kept. When two tokens share a number (a copied token), the older one keeps
- *    it and the newer one gets a new number.
+ *  - Numbers a token already has are kept. A just-placed token that carries a number (a copy) always gets a new
+ *    one, and when two older tokens share a number, the older one keeps it.
  *  - New tokens get the next number after the highest one this creature has had on the scene (`high`, kept even
  *    when those tokens are deleted), so a number is never reused while the creature still has numbered tokens
  *    there, and numbers count up in the order the tokens were placed. When none of its numbered tokens are left,
@@ -71,7 +71,8 @@ export function planNumbers(tokens, { always = false, high = {} } = {}) {
     const taken = new Set();
     const need = [];
     for ( const t of order ) {
-      if ( hasNumber(t) && !taken.has(t.number) ) taken.add(t.number);
+      // A just-placed token that already carries a number is a copy: it always gets a new one.
+      if ( hasNumber(t) && !t.fresh && !taken.has(t.number) ) taken.add(t.number);
       else need.push(t);
     }
     let next = taken.size ? Math.max(...taken, Number(high[actorId]) || 0) : 0;

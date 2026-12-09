@@ -208,6 +208,18 @@ try {
   }, MOD);
   check("after removing the top numbers 7 and 8, the next hyena is 9 (still no reuse)", top?.n === 9 && top?.name === "TN Hyena 9", JSON.stringify(top));
 
+  // Copy Hyena 9, delete it, then paste: the copy gets 10, not its old 9.
+  const repaste = await page.evaluate(async MOD => {
+    const src = canvas.scene.tokens.find(t => t.getFlag(MOD, "number") === 9);
+    const data = src.toObject(); delete data._id;
+    await src.delete();
+    const [d] = await canvas.scene.createEmbeddedDocuments("Token", [data]);
+    await tn.settle();
+    const t = canvas.scene.tokens.get(d.id);
+    return { name: t.name, n: t.getFlag(MOD, "number") };
+  }, MOD);
+  check("pasting a copy of a deleted Hyena 9 gives Hyena 10", repaste.n === 10 && repaste.name === "TN Hyena 10", JSON.stringify(repaste));
+
   // A damaged token placed with HP rolling off, then pasted with it on: the copy keeps the damage.
   const wolf = await page.evaluate(async MOD => {
     await game.settings.set(MOD, "rollHP", "off");

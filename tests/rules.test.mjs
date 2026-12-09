@@ -60,6 +60,12 @@ test("a just-placed copy loses a shared number even when timestamps tie", () => 
   assert.deepEqual(out, [{ id: "a", number: 2, name: "Hyena 2" }]);
 });
 
+test("a pasted copy gets a new number even when its copied number is free", () => {
+  const out = planNumbers([tok("t1", { number: 1, name: "Hyena 1" }), tok("t9", { number: 3, name: "Hyena 3", fresh: true })],
+    { high: { hy: 5 } });
+  assert.deepEqual([...out], [{ id: "t9", number: 6, name: "Hyena 6" }]);
+});
+
 test("a renamed token gets a number but keeps its name", () => {
   const out = planNumbers([tok("t1"), tok("t2", { name: "Spotty" })]);
   assert.deepEqual(out, [{ id: "t1", number: 1, name: "Hyena 1" }, { id: "t2", number: 2 }]);
