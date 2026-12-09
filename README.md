@@ -43,7 +43,8 @@ await api.renumber(scene);  // number a scene's tokens now (GM); defaults to the
 - `npm test` runs the unit tests in `tests/` (Node 22, no install needed).
 - `node tests/live/run-live.mjs [instance]` runs the live test on Adam-PC's private Foundry instances
   (FoundryKeeper's `tools/live/fk-live.mjs`; instance `tn1` by default). If `live-test/minions-git` exists, it is
-  linked in as `grainserver-minions` and the two are checked together.
+  linked in as `grainserver-minions`, and an unzipped Auto Defeat release in `live-test/auto-defeat` is linked in
+  as `auto-defeat`, so the modules are checked together.
 
 ## Releases
 

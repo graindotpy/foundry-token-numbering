@@ -6,7 +6,7 @@
  *
  * Creates the instance on first use (a copy of the test world, with the FoundryKeeper module removed so
  * nothing talks to LegendKeeper), links this checkout in as the grainserver-token-numbering module (and
- * ../minions-git as grainserver-minions, when it's there, to check the two together), holds the instance's
+ * ../minions-git as grainserver-minions and ../auto-defeat as auto-defeat, when they're there, to check them together), holds the instance's
  * test lock, runs the checks in a headless Chrome as GM user claude2, then stops the server again.
  *
  * Env: FK_LIVE_HOME, FOUNDRY_USER (default claude2), HEADED=1, KEEP_UP=1 (leave the server running),
@@ -45,6 +45,10 @@ link(MODULE_DIR, join(INST, "Data/modules/grainserver-token-numbering"));
 const MINIONS_DIR = join(HOME, "minions-git");
 const withMinions = existsSync(join(MINIONS_DIR, "module.json"));
 if ( withMinions ) link(MINIONS_DIR, join(INST, "Data/modules/grainserver-minions"));
+// [Grainserver] Auto Defeat (unzipped release in live-test/auto-defeat), when it's there.
+const AUTO_DEFEAT_DIR = join(HOME, "auto-defeat");
+const withAutoDefeat = existsSync(join(AUTO_DEFEAT_DIR, "module.json"));
+if ( withAutoDefeat ) link(AUTO_DEFEAT_DIR, join(INST, "Data/modules/auto-defeat"));
 const meta = JSON.parse(readFileSync(join(INST, "instance.json"), "utf8"));
 const URL_ = `http://127.0.0.1:${meta.port}`;
 
@@ -99,18 +103,20 @@ try {
   await login();
 
   const MOD = "grainserver-token-numbering";
-  const needsReload = await page.evaluate(async ({ MOD, withMinions }) => {
+  const needsReload = await page.evaluate(async ({ MOD, withMinions, withAutoDefeat }) => {
     const conf = foundry.utils.deepClone(game.settings.get("core", "moduleConfiguration"));
-    const want = { [MOD]: true, foundrykeeper: false, ...(withMinions ? { "grainserver-minions": true } : {}) };
+    const want = { [MOD]: true, foundrykeeper: false, ...(withMinions ? { "grainserver-minions": true } : {}),
+      ...(withAutoDefeat ? { "auto-defeat": true } : {}) };
     if ( Object.entries(want).every(([k, v]) => !!conf[k] === v) ) return false;
     await game.settings.set("core", "moduleConfiguration", { ...conf, ...want });
     return true;
-  }, { MOD, withMinions });
+  }, { MOD, withMinions, withAutoDefeat });
   if ( needsReload ) { await page.waitForTimeout(1000); await login(); }
   const versions = await page.evaluate(MOD => ({
     foundry: game.version, dnd5e: game.system.version, active: game.modules.get(MOD)?.active,
     api: !!game.modules.get(MOD)?.api, title: game.modules.get(MOD)?.title,
     minions: game.modules.get("grainserver-minions")?.active ?? false,
+    autoDefeat: game.modules.get("auto-defeat")?.active ?? false,
     modules: game.modules.filter(m => m.active).map(m => m.id)
   }), MOD);
   console.log("versions", JSON.stringify(versions));
@@ -290,6 +296,31 @@ try {
     return { gone, back };
   }, MOD);
   check("turning badges off hides them, on brings them back", off.gone && off.back, JSON.stringify(off));
+
+  if ( versions.autoDefeat ) {
+    phase = "auto-defeat";
+    const ad = await page.evaluate(async MOD => {
+      const docs = canvas.scene.tokens.filter(t => game.actors.get(t.actorId)?.name === "TN Hyena"
+        && [1, 2].includes(t.getFlag(MOD, "number")));
+      const combat = await Combat.create({ scene: canvas.scene.id, active: true });
+      await combat.createEmbeddedDocuments("Combatant", docs.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId })));
+      const h1 = docs.find(d => d.getFlag(MOD, "number") === 1);
+      await h1.actor.update({ "system.attributes.hp.value": 0 });
+      await new Promise(r => setTimeout(r, 1500));
+      const c1 = combat.combatants.find(c => c.tokenId === h1.id);
+      const [nid] = await tn.drop("TN Hyena"); await tn.settle();
+      const fresh = canvas.scene.tokens.get(nid);
+      const res = { defeated: c1?.isDefeated ?? null, removed: !c1, name: h1.name, n: h1.getFlag(MOD, "number"),
+        badge: !!h1.object?.toknumBadge, fresh: [fresh.name, fresh.getFlag(MOD, "number")],
+        combatants: combat.combatants.map(c => c.name) };
+      await combat.delete();
+      await h1.actor.update({ "system.attributes.hp.value": h1.actor.system.attributes.hp.max });
+      return res;
+    }, MOD);
+    check("with Auto Defeat: Hyena 1 at 0 HP is defeated (or removed) and keeps its name, number and badge",
+      (ad.defeated === true || ad.removed) && ad.name === "TN Hyena 1" && ad.n === 1 && ad.badge, JSON.stringify(ad));
+    check("with Auto Defeat: a hyena added mid-combat still gets the next number", /^TN Hyena \d+$/.test(ad.fresh[0]) && ad.fresh[1] >= 11, JSON.stringify(ad));
+  } else console.log("SKIP  Auto Defeat checks (no auto-defeat folder next to the live-test folder)");
 
   phase = "dnd5e-roll";
   const sys = await page.evaluate(async MOD => {
