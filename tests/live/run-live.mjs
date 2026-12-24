@@ -158,7 +158,10 @@ try {
     if ( canvas.scene?.id !== scene.id ) await scene.view();
     await Promise.race([drawn, new Promise(r => setTimeout(r, 15000))]);
     let x = 100;
+    // The creature a token was made from: on Foundry 14 its own actor has the numbered name.
+    const kind = t => game.actors.get(t.actorId)?.name;
     window.tn = {
+      kind,
       MOD,
       drop: async (name, n = 1, extra = {}) => {
         const a = game.actors.getName(name);
@@ -167,7 +170,7 @@ try {
         return (await canvas.scene.createEmbeddedDocuments("Token", data)).map(d => d.id);
       },
       settle: () => new Promise(r => setTimeout(r, 600)),
-      of: name => canvas.scene.tokens.filter(t => t.actor?.name === name || game.actors.get(t.actorId)?.name === name)
+      of: name => canvas.scene.tokens.filter(t => kind(t) === name)
         .map(t => ({ id: t.id, name: t.name, n: t.getFlag(MOD, "number") ?? null,
           max: t.actor.system.attributes.hp.max, hp: t.actor.system.attributes.hp.value })),
       hpMsgs: () => game.messages.filter(m => m.getFlag(MOD, "hp")).length
@@ -271,7 +274,7 @@ try {
 
   if ( versions.minions ) {
     const grp = await page.evaluate(async () => {
-      const docs = canvas.scene.tokens.filter(t => t.actor?.name === "TN Rat");
+      const docs = canvas.scene.tokens.filter(t => tn.kind(t.document ?? t) === "TN Rat");
       const g = await game.modules.get("grainserver-minions").api.createGroup(docs);
       const combat = await Combat.create({ scene: canvas.scene.id, active: true });
       await combat.createEmbeddedDocuments("Combatant", docs.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId })));
@@ -293,10 +296,10 @@ try {
 
   phase = "badge";
   const badge = await page.evaluate(MOD => {
-    const t = canvas.tokens.placeables.find(t => t.document.getFlag(MOD, "number") === 1 && t.actor?.name === "TN Hyena");
+    const t = canvas.tokens.placeables.find(t => t.document.getFlag(MOD, "number") === 1 && tn.kind(t.document ?? t) === "TN Hyena");
     const b = t?.toknumBadge;
     const text = b?.children.find(c => typeof c.text === "string")?.text;
-    const plain = canvas.tokens.placeables.find(t => t.actor?.name === "TN Ogre");
+    const plain = canvas.tokens.placeables.find(t => tn.kind(t.document ?? t) === "TN Ogre");
     return { has: !!b && !b.destroyed && b.visible && b.parent === t, text, plain: !!plain?.toknumBadge };
   }, MOD);
   check("numbered token shows a badge with its number", badge.has && badge.text === "1", JSON.stringify(badge));
@@ -316,7 +319,7 @@ try {
   if ( versions.autoDefeat ) {
     phase = "auto-defeat";
     const ad = await page.evaluate(async MOD => {
-      const docs = canvas.scene.tokens.filter(t => game.actors.get(t.actorId)?.name === "TN Hyena"
+      const docs = canvas.scene.tokens.filter(t => tn.kind(t) === "TN Hyena"
         && [1, 2].includes(t.getFlag(MOD, "number")));
       const combat = await Combat.create({ scene: canvas.scene.id, active: true });
       await combat.createEmbeddedDocuments("Combatant", docs.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId })));
@@ -354,7 +357,7 @@ try {
   const off2 = await page.evaluate(async MOD => {
     await game.settings.set(MOD, "rollHP", "off");
     await game.settings.set(MOD, "always", true);
-    await canvas.scene.deleteEmbeddedDocuments("Token", canvas.scene.tokens.filter(t => t.actor?.name === "TN Ogre").map(t => t.id));
+    await canvas.scene.deleteEmbeddedDocuments("Token", canvas.scene.tokens.filter(t => tn.kind(t.document ?? t) === "TN Ogre").map(t => t.id));
     await tn.drop("TN Ogre"); await tn.settle();
     const always = tn.of("TN Ogre");
     await game.settings.set(MOD, "always", false);

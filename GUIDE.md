@@ -9,7 +9,7 @@ Numbers copies of the same creature on a scene (Hyena 1, Hyena 2, Hyena 3...) wi
 
 ## What it's for
 
-When five hyenas are on the map, "I attack the hyena" isn't enough. With this module each copy gets a number in its name and a little numbered badge in its top-left corner, so players can say "I hit number 3" and you can find it at a glance. The numbers also show in the combat tracker and in chat.
+When five hyenas are on the map, "I attack the hyena" isn't enough. With this module each copy gets a number in its name and a little numbered badge in its top-left corner, so players can say "I hit number 3" and you can find it at a glance. The numbers also show in the combat tracker and in chat, and on Foundry 14 at the top of each copy's sheet.
 
 ## When to use it
 

@@ -9,7 +9,7 @@
  * client, one scene at a time, so tokens placed together (a paste, a group of tokens dropped at once) can't
  * end up with the same number.
  */
-import { MODULE_ID, planNumbers, shouldRollHP, badgeSize } from "./rules.mjs";
+import { MODULE_ID, planNumbers, isRenameable, shouldRollHP, badgeSize } from "./rules.mjs";
 
 const setting = key => game.settings.get(MODULE_ID, key);
 const redrawAll = () => { for ( const t of canvas?.tokens?.placeables ?? [] ) drawBadge(t); };
@@ -97,6 +97,16 @@ function baseName(doc) {
   return actor?.prototypeToken?.name || actor?.name || doc.name;
 }
 
+/**
+ * From Foundry 14 an unlinked token's actor has a name of its own, which core sets from the token's name when the
+ * token is created and never again. Should it follow the token's new number? Not if the GM renamed that actor.
+ */
+function renamesActor(doc) {
+  if ( game.release.generation < 14 ) return false;
+  const name = doc?.actor?.name;
+  return !!name && ((name === game.actors.get(doc.actorId)?.name) || isRenameable(name, baseName(doc)));
+}
+
 /** Roll#toMessage options that whisper to the GM. Foundry 14 renamed roll modes to message modes. */
 const gmOnly = () => (game.release.generation >= 14) ? { messageMode: "gm" } : { rollMode: "gmroll" };
 
@@ -114,7 +124,10 @@ async function numberScene(scene, newIds) {
     for ( const p of plan ) {
       const u = upd(p.id);
       u[`flags.${MODULE_ID}.number`] = p.number;
-      if ( p.name ) u.name = p.name;
+      if ( p.name ) {
+        u.name = p.name;
+        if ( renamesActor(scene.tokens.get(p.id)) ) u["delta.name"] = p.name;
+      }
     }
     // Remember the highest number each creature has had here, so deleting the top ones doesn't free them up.
     if ( !foundry.utils.isEmpty(plan.high) ) await scene.setFlag(MODULE_ID, "high", plan.high);
