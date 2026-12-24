@@ -97,6 +97,9 @@ function baseName(doc) {
   return actor?.prototypeToken?.name || actor?.name || doc.name;
 }
 
+/** Roll#toMessage options that whisper to the GM. Foundry 14 renamed roll modes to message modes. */
+const gmOnly = () => (game.release.generation >= 14) ? { messageMode: "gm" } : { rollMode: "gmroll" };
+
 async function numberScene(scene, newIds) {
   if ( !game.scenes.has(scene.id) ) return;
   const updates = new Map();
@@ -138,7 +141,7 @@ async function numberScene(scene, newIds) {
           flavor: game.i18n.format("TOKNUM.HPRolled", { name }),
           speaker: ChatMessage.getSpeaker({ token: doc }),
           flags: { [MODULE_ID]: { hp: true }, dnd5e: { roll: { type: "hitPoints" } } }
-        }, { rollMode: CONST.DICE_ROLL_MODES.PRIVATE });
+        }, gmOnly());
       }
     } catch (err) {
       console.warn(MODULE_ID, `couldn't roll hit points for ${doc.name}`, err);

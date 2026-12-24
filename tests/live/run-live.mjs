@@ -4,6 +4,9 @@
  *
  *   node tests/live/run-live.mjs [instance=tn1]
  *
+ * Runs on Foundry 13 with dnd5e 5 and on Foundry 14 with dnd5e 6, whichever the instance has (FK_LIVE_HOME picks the
+ * home). A release covers both, so run it on one instance of each.
+ *
  * Creates the instance on first use (a copy of the test world, with the FoundryKeeper module removed so
  * nothing talks to LegendKeeper), links this checkout in as the grainserver-token-numbering module (and
  * ../minions-git as grainserver-minions and ../auto-defeat as auto-defeat, when they're there, to check them together), holds the instance's
@@ -66,9 +69,8 @@ let cleaned = false;
 const cleanUp = () => {
   if ( cleaned ) return; cleaned = true;
   rmSync(lockFile, { force: true });
-  if ( process.env.KEEP_UP ) { console.log("KEEP_UP set: server left running (stop with fk-live down)"); return; }
+  if ( process.env.KEEP_UP ) { console.log(`KEEP_UP set: server left running (stop with fk-live stop ${NAME})`); return; }
   try { fk("stop", NAME); } catch (e) { console.error(e.message); }
-  try { fk("down"); } catch (e) { console.error(e.message); }
 };
 process.on("exit", cleanUp);
 process.on("SIGINT", () => process.exit(130));
@@ -92,11 +94,17 @@ try {
   const errors = [];
   let phase = "login";
   page.on("pageerror", e => errors.push(`[${phase}] ${e.stack ?? e}`));
+  // Deprecated Foundry or dnd5e calls made by this module (the warning's stack names our files).
+  const deprecated = new Set();
+  page.on("console", m => {
+    const text = m.text();
+    if ( /deprecated/i.test(text) && /modules\/grainserver-token-numbering\//.test(text) ) deprecated.add(text);
+  });
   page.on("console", m => { if ( (m.type() === "error") && /grainserver|toknum/i.test(m.text()) ) errors.push(m.text()); });
 
   const login = async () => {
     await page.goto(`${URL_}/join`);
-    await page.selectOption('select[name="userid"]', { label: USER });
+    await page.selectOption('select[name="userid"], select[name="userId"]', { label: USER });
     await page.click('button[name="join"]');
     await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 120000 });
   };
@@ -115,12 +123,14 @@ try {
   const versions = await page.evaluate(MOD => ({
     foundry: game.version, dnd5e: game.system.version, active: game.modules.get(MOD)?.active,
     api: !!game.modules.get(MOD)?.api, title: game.modules.get(MOD)?.title,
+    verified: game.modules.get(MOD)?.availability === CONST.PACKAGE_AVAILABILITY_CODES.VERIFIED,
     minions: game.modules.get("grainserver-minions")?.active ?? false,
     autoDefeat: game.modules.get("auto-defeat")?.active ?? false,
     modules: game.modules.filter(m => m.active).map(m => m.id)
   }), MOD);
   console.log("versions", JSON.stringify(versions));
   check("module active with API", versions.active && versions.api);
+  check("Foundry lists the module as verified for this version", versions.verified);
   check("title has the [Grainserver] prefix", versions.title === "[Grainserver] Token Numbering", versions.title);
 
   phase = "fixture";
@@ -170,7 +180,7 @@ try {
   check("a lone hyena keeps its plain name", one.t.length === 1 && one.t[0].name === "TN Hyena" && one.t[0].n === null, JSON.stringify(one));
   check("its hit points are rolled from 5d8 (whispered)", one.t[0].max >= 5 && one.t[0].max <= 40 && one.t[0].hp === one.t[0].max && one.msgs === 1, JSON.stringify(one));
   const hpWhisper = await page.evaluate(MOD => { const m = game.messages.find(m => m.getFlag(MOD, "hp")); return { whisper: m.whisper.length, blind: m.blind }; }, MOD);
-  check("the HP roll is whispered to the GM", hpWhisper.whisper > 0, JSON.stringify(hpWhisper));
+  check("the HP roll is whispered to the GM", hpWhisper.whisper > 0 && !hpWhisper.blind, JSON.stringify(hpWhisper));
 
   const two = await page.evaluate(async () => { await tn.drop("TN Hyena"); await tn.settle(); return tn.of("TN Hyena"); });
   check("a second hyena numbers both: 1 and 2", JSON.stringify(two.map(t => [t.name, t.n])) === '[["TN Hyena 1",1],["TN Hyena 2",2]]', JSON.stringify(two));
@@ -194,6 +204,12 @@ try {
   }, MOD);
   check("a pasted copy of Hyena 2 becomes Hyena 6; the original keeps 2", paste.name === "TN Hyena 6" && paste.n === 6 && paste.src[1] === 2 && paste.src[0] === "TN Hyena 2", JSON.stringify(paste));
   check("the pasted copy keeps the copied hit points", paste.hp === 3 && paste.max === paste.srcMax, JSON.stringify(paste));
+
+  // Foundry 14 gives an unlinked token's actor the token's name, so the new number has to reach the actor too.
+  if ( Number(versions.foundry.split(".")[0]) >= 14 ) {
+    const names = await page.evaluate(() => canvas.scene.tokens.map(t => [t.name, t.actor?.name]));
+    check("each numbered token's own actor has the numbered name", names.every(([t, a]) => t === a), JSON.stringify(names));
+  }
 
   const ren = await page.evaluate(async () => { const [id] = await tn.drop("TN Hyena", 1, { name: "Spotty" }); await tn.settle(); return tn.of("TN Hyena").find(t => t.id === id); });
   check("a token with its own name gets number 7 but keeps the name", ren?.name === "Spotty" && ren?.n === 7, JSON.stringify(ren));
@@ -352,6 +368,7 @@ try {
   check("with numbering off a new token isn't numbered", off2.disabled.length === 2 && off2.disabled[1].n === null && off2.disabled[1].name === "TN Ogre", JSON.stringify(off2.disabled));
 
   check("no page errors", errors.length === 0, errors.join("\n"));
+  check("no deprecated calls from this module", deprecated.size === 0, [...deprecated].join("\n"));
 
   await page.evaluate(async MOD => {
     await game.settings.set(MOD, "rollHP", "off");

@@ -3,7 +3,8 @@
 A Foundry VTT module that numbers copies of the same creature on a scene ("Hyena 1", "Hyena 2"...) with a small
 number badge on each token, and can roll each new token's hit points from its formula.
 
-- Foundry VTT v13, dnd5e 5.x (tested on 13.351 with dnd5e 5.3.3)
+- Foundry VTT v13 with dnd5e 5.x, or v14 with dnd5e 6.x. One release covers both, so test every change on both
+  (last on 13.351 with dnd5e 5.3.3 and 14.371 with dnd5e 6.1.2).
 - GM-facing guide: [GUIDE.md](GUIDE.md) (shown on the Grainserver module docs site)
 
 ## Install
