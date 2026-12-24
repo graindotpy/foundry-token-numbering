@@ -3,7 +3,8 @@
 A Foundry VTT module that numbers copies of the same creature on a scene ("Hyena 1", "Hyena 2"...) with a small
 number badge on each token, and can roll each new token's hit points from its formula.
 
-- Foundry VTT v13, dnd5e 5.x (tested on 13.351 with dnd5e 5.3.3)
+- Foundry VTT v13 with dnd5e 5.x, or v14 with dnd5e 6.x. One release covers both, so test every change on both
+  (last on 13.351 with dnd5e 5.3.3 and 14.371 with dnd5e 6.1.2).
 - GM-facing guide: [GUIDE.md](GUIDE.md) (shown on the Grainserver module docs site)
 
 ## Install
@@ -23,7 +24,8 @@ https://github.com/graindotpy/foundry-token-numbering/releases/latest/download/m
   linked tokens and tokens without an actor are skipped; a group of one isn't numbered unless the "first token too"
   setting is on (or it already has a number); existing numbers stay; on a clash (a pasted copy) the token that was
   already on the scene keeps the number; new numbers continue from the highest on the scene. The name is only
-  changed when it is still the actor's prototype token name, with or without a number.
+  changed when it is still the actor's prototype token name, with or without a number. On Foundry 14 the token's own
+  actor (`delta.name`) gets the new name too, unless the GM renamed that actor.
 - HP rolling (setting `rollHP`: `off` / `silent` / `whisper`) rolls `system.attributes.hp.formula` for new unlinked
   NPC tokens and writes `delta.system.attributes.hp.max/value` in the same token update as the number. It skips
   minions (asks `grainserver-minions`' API when active, else the same subtype/feature test), tokens created with

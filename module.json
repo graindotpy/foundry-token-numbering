@@ -2,12 +2,12 @@
   "id": "grainserver-token-numbering",
   "title": "[Grainserver] Token Numbering",
   "description": "Numbers copies of the same creature on a scene (Hyena 1, Hyena 2...) with a small badge on each token, and can roll each copy's hit points from its formula.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "authors": [{ "name": "graindotpy" }],
-  "compatibility": { "minimum": "13", "verified": "13.351", "maximum": "13" },
+  "compatibility": { "minimum": "13", "verified": "14.371", "maximum": "14" },
   "relationships": {
     "systems": [
-      { "id": "dnd5e", "type": "system", "compatibility": { "minimum": "5.0.0", "verified": "5.3.3" } }
+      { "id": "dnd5e", "type": "system", "compatibility": { "minimum": "5.0.0", "verified": "6.1.2" } }
     ]
   },
   "esmodules": ["scripts/main.mjs"],
